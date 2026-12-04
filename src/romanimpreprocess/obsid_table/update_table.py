@@ -1,11 +1,15 @@
 import os
 import sys
+import subprocess
+
 from astroquery.mast import MastMissions
 from astropy.io import fits
 from astropy.table import Table, vstack
-from dotenv import load_dotenv
 
 from make_obstable import make_obstable_row
+
+# Download command; shouldn't need to mess with this except for unit tests.
+_dlcommand = [subprocess.run]
 
 def update_table(obsid_table, exp_start, exp_end):
     """Builds and/or adds to the observation ID table.
@@ -39,10 +43,6 @@ def update_table(obsid_table, exp_start, exp_end):
         # need to add these as necessary/relevant
         # primary.header[''] = 
 
-    # query the files we want to add to the obsid table
-    # search for personal env file with mast token defined
-    _ = load_dotenv(dotenv_path="./variables.env") 
-
     # assign mastmissions object to roman
     missions = MastMissions(mission='roman')
     # retrieve the data using token
@@ -64,9 +64,39 @@ def update_table(obsid_table, exp_start, exp_end):
     exposures = missions.get_unique_product_list(results)
     # filter it out to be only the wcs files
     wcs_files = missions.filter_products(exposures, file_suffix='_wcs')
-    base = 'https://mast.stsci.edu/api/v0.1/Download/file?uri=' # not sure if this is correct or not? 
-    # create a list of new rows
-    new_rows = [make_obstable_row(base+uri) for uri in wcs_files['dataURI']]
+    
+    base = "https://mast.stsci.edu/search/roman_wfi/api/v0.1/retrieve_product?product_name=" # not sure if this is correct or not? 
+    tempdir = 'download_wcs'
+
+    new_rows = []
+    count=1
+    for x in wcs_files: # looping over all the files
+        print(f"Downloading {count}/{len(wcs_files)}")
+        uri = x['uri']
+        uri2 = "%2F".join(uri.split("/"))
+        proc = [
+            "curl", 
+            "-H",
+            os.path.expandvars("Authorization: token $MAST_API_TOKEN"),
+            "-L",
+            "-X",
+            "GET",
+            (
+                base+uri2
+            ),
+            "--compressed",
+            "--output",
+            f"{tempdir}/wcsfile.asdf",
+            "--create-dirs"
+        ]
+        # print(proc)
+        _dlcommand[0](proc, capture_output=True, text=True)
+        
+        new_rows.append(make_obstable_row(f"{tempdir}/wcsfile.asdf"))
+        count += 1
+
+    # # create a list of new rows
+    # new_rows = [make_obstable_row(base+uri) for uri in wcs_files['uri']]
     # add all the new rows to the table
     table = vstack([table, new_rows])
 
