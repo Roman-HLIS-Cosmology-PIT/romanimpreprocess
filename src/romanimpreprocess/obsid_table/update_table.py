@@ -1,14 +1,79 @@
 import os
-
+import sys
 from astroquery.mast import MastMissions
+from astropy.io import fits
+from astropy.table import Table, vstack
 from dotenv import load_dotenv
 
-if __name__ == "__main__":  # pragma: no cover
-    _ = load_dotenv(dotenv_path="./variables.env")
+from make_obstable import make_obstable_row
 
-    # Create MastMissions object and assign mission to 'roman'
-    missions = MastMissions(mission="roman")
+def update_table(obsid_table, exp_start, exp_end):
+    """Builds and/or adds to the observation ID table.
 
-    # Login to search and retrieve Roman data
-    token = os.getenv("MAST_API_TOKEN")
+    Parameters
+    ----------
+    obsid_table : 
+        FITS table to create and/or add exposures to.
+
+    exp_start:
+        Beginning of time range for exposure search.
+
+    exp_end: 
+        End of the time range for exposure search.
+
+    Returns
+    -------
+    FITS table
+        The observation table of all exposures. 
+
+    """
+    # lines that check to see if the obsid table exists, if not, create it
+    if os.path.isfile(obsid_table):
+        with fits.open(obsid_table) as hdul:
+            print("Opening obsid table...")
+            header = fits.PrimaryHDU(header = hdul[0].header)
+            table = Table(hdul[1].data)
+    else:
+        print('Creating obsid table...')
+        primary = fits.PrimaryHDU()
+        # need to add these as necessary/relevant
+        # primary.header[''] = 
+
+    # query the files we want to add to the obsid table
+    # search for personal env file with mast token defined
+    _ = load_dotenv(dotenv_path="./variables.env") 
+
+    # assign mastmissions object to roman
+    missions = MastMissions(mission='roman')
+    # retrieve the data using token
+    token = os.getenv("MAST_API_TOKEN")    
     missions.login(token=token)
+
+    # search criteria - checking a exposure range for WFI01
+    col = ['exposure_start_time', 'exposure_end_time', 'detector']
+    # search specifically for values that fit within the range 
+    search = {'detector': 'WFI01', 
+              'exposure_start_time': f'>{exp_start}', 
+              'exposure_end_time': f'<{exp_end}'}
+    # now query the column criteria
+    results = missions.query_criteria(
+       **search, 
+       select_cols = col)
+
+    # create the list of exposures to add to the obsid table
+    exposures = missions.get_unique_product_list(results)
+    # filter it out to be only the wcs files
+    wcs_files = missions.filter_products(exposures, file_suffix='_wcs')
+    base = 'https://mast.stsci.edu/api/v0.1/Download/file?uri=' # not sure if this is correct or not? 
+    # create a list of new rows
+    new_rows = [make_obstable_row(base+uri) for uri in wcs_files['dataURI']]
+    # add all the new rows to the table
+    table = vstack([table, new_rows])
+
+    fits.HDUList([header, fits.table_to_hdu(table)]).writeto(obsid_table, overwrite=True)
+    return
+
+# use case to show that the function itself workds
+if __name__ == "__main__":
+    # run the function and print
+    print(update_table(sys.argv[1], sys.argv[2]), sys.argv[3]) 
