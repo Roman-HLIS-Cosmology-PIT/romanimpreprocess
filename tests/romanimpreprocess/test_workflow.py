@@ -15,7 +15,7 @@ from astropy.wcs import WCS
 from roman_datamodels.dqflags import pixel
 from romanimpreprocess.from_sim import sim_to_isim
 from romanimpreprocess.L1_to_L2 import gen_cal_image, gen_noise_image
-from romanimpreprocess.obsid_table.make_obstable import make_obstable_row
+from romanimpreprocess.obsid_table.make_obstable_row import make_obstable_row
 from romanimpreprocess.utils import fpaplot, ipc_linearity, maskhandling, orientation, visualize
 
 # Settings for this test
