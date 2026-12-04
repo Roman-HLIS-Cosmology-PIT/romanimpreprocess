@@ -40,6 +40,7 @@ def update_table(obsid_table, exp_start, exp_end):
     else:
         print('Creating obsid table...')
         primary = fits.PrimaryHDU()
+        table = None
         # need to add these as necessary/relevant
         # primary.header[''] = 
 
@@ -98,7 +99,7 @@ def update_table(obsid_table, exp_start, exp_end):
     # # create a list of new rows
     # new_rows = [make_obstable_row(base+uri) for uri in wcs_files['uri']]
     # add all the new rows to the table
-    table = vstack([table, new_rows])
+    table = vstack([table, new_rows]) if table is not None else new_rows
 
     fits.HDUList([header, fits.table_to_hdu(table)]).writeto(obsid_table, overwrite=True)
     return
