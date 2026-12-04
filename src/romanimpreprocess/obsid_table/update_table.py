@@ -5,7 +5,8 @@ import sys
 from astropy.io import fits
 from astropy.table import Table, unique, vstack
 from astroquery.mast import MastMissions
-from make_obstable_row import make_obstable_row
+
+from .make_obstable_row import make_obstable_row
 
 # Download command; shouldn't need to mess with this except for unit tests.
 _dlcommand = [subprocess.run]
