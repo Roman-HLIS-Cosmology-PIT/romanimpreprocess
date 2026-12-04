@@ -49,7 +49,7 @@ def update_table(obsid_table, exp_start, exp_end):
     token = os.getenv("MAST_API_TOKEN")    
     missions.login(token=token)
 
-    # search criteria - checking a exposure range for WFI01
+    # search criteria - checking a exposure time range for WFI01
     col = ['exposure_start_time', 'exposure_end_time', 'detector']
     # search specifically for values that fit within the range 
     search = {'detector': 'WFI01', 
