@@ -37,8 +37,8 @@ def make_obstable_row(wcs_file):
         "P127": "PRSM",
         "G150": "GRSM",
         "DARK": "DARK",
-        "PRISM": "PRSM", 
-        "GRISM": "GRSM"
+        "PRISM": "PRSM",
+        "GRISM": "GRSM",
     }
 
     with asdf.open(wcs_file) as af:
