@@ -1,0 +1,4 @@
+fsspec
+requests
+aiohttp
+dotenv
