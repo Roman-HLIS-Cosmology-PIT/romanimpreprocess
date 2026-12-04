@@ -94,9 +94,7 @@ def update_table(obsid_table, exp_start, exp_end, tempdir=None):
     print(table)
 
     # save the table to the fits file
-    fits.HDUList([header, fits.table_to_hdu(table)]).writeto(
-        obsid_table, overwrite=True
-    )
+    fits.HDUList([header, fits.table_to_hdu(table)]).writeto(obsid_table, overwrite=True)
     return
 
 
