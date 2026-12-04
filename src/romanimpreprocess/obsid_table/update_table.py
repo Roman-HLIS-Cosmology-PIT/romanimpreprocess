@@ -95,7 +95,7 @@ def update_table(obsid_table, exp_start, exp_end, tempdir=None):
 
     # save the table to the fits file
     fits.HDUList([header, fits.table_to_hdu(table)]).writeto(
-        "./src/romanimpreprocess/obsid_table/" + obsid_table, overwrite=True
+        obsid_table, overwrite=True
     )
     return
 
