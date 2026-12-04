@@ -76,4 +76,4 @@ def update_table(obsid_table, exp_start, exp_end):
 # use case to show that the function itself workds
 if __name__ == "__main__":
     # run the function and print
-    print(update_table(sys.argv[1], sys.argv[2]), sys.argv[3]) 
+    print(update_table(sys.argv[1], sys.argv[2], sys.argv[3]))
