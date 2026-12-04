@@ -11,19 +11,17 @@ from make_obstable_row import make_obstable_row
 _dlcommand = [subprocess.run]
 
 
-def update_table(obsid_table, exp_start, exp_end):
+def update_table(obsid_table, exp_start, exp_end, tempdir=None):
     """Builds and/or adds to the observation ID table.
 
     Parameters
     ----------
-    obsid_table :
-        FITS table to create and/or add exposures to.
-
-    exp_start:
-        Beginning of time range for exposure search.
-
-    exp_end:
-        End of the time range for exposure search.
+    obsid_table : str
+        File path for FITS table to create and/or add exposures to.
+    exp_start, exp_end : str
+        Beginning and end of time range for exposure search (ISO time format).
+    tempdir : str, optional
+        Temporary directory for downloaded files.
 
     Returns
     -------
@@ -62,7 +60,8 @@ def update_table(obsid_table, exp_start, exp_end):
 
     # assign the base of file to download and directory to put downloaded files
     base = "https://mast.stsci.edu/search/roman_wfi/api/v0.1/retrieve_product?product_name="
-    tempdir = "./src/romanimpreprocess/obsid_table/download_wcs"
+    if tempdir is None:
+        tempdir = "."
 
     new_rows = []
     count = 1
@@ -101,6 +100,7 @@ def update_table(obsid_table, exp_start, exp_end):
 
 
 # use case to show that the function itself workds
-if __name__ == "__main__":
+if __name__ == "__main__":  # pragma: no cover
     # run the function and print
-    print(update_table(sys.argv[1], sys.argv[2], sys.argv[3]))
+    tempdir = sys.argv[4] if len(sys.argv) > 4 else None
+    print(update_table(sys.argv[1], sys.argv[2], sys.argv[3], tempdir=tempdir))
