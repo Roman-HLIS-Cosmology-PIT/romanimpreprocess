@@ -1,4 +1,0 @@
-fsspec
-requests
-aiohttp
-dotenv
