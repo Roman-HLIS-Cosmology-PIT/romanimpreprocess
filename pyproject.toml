@@ -9,7 +9,8 @@ authors = [
     { name = "Michael Gabe", email = "gabe.7@osu.edu" },
     { name = "Eddie Schlafly", email = "eschlafly@stsci.edu" },
     { name = "Emily Macbeth", email = "macbeth@arizona.edu" },
-    { name = "Diogo Souza", email = "souzadio@jpl.nasa.gov" }
+    { name = "Diogo Souza", email = "souzadio@jpl.nasa.gov" },
+    { name = "Chun-Hao To", email = "chto@uchicago.edu" }
 ]
 maintainers = [
     { name = "Roman High Latitude Imaging Survey Cosmology Project Infrastructure Team" }
