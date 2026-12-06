@@ -42,7 +42,7 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y libfftw3-dev
         python -m pip install --upgrade pip
-        pip install -e .[dev,obsid]
+        pip install -e .[dev]
         if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
         pip install git+https://github.com/hcferguson/moransi_sourcemasking@main  # will replace when moved to photutils
     - name: Run unit tests with pytest
