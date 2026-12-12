@@ -528,7 +528,11 @@ def gencal(cstem, rng):
     )
     assert np.all(np.abs(medout - 1) < 0.005)
     assert np.all(ldq == 0)
-    del out, ldq
+    out2, _ = inspection.linearity_corrections(
+        cstem + f"_linearitylegendre_{tag:s}_SCA{sca:02d}.asdf", 5000.0
+    )
+    assert np.allclose(out2, out[-1, ...])
+    del out, out2, ldq
 
     ### MASK
 
