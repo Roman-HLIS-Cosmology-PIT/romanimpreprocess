@@ -50,10 +50,11 @@ def make_obstable_row(wcs_file):
         f = rdm.open(af).copy()
 
     # save the meta data
-    date = f.meta.file_date
+    date = f.meta.exposure.start_time
     exptime = f.meta.exposure.exposure_time
     filter = f.meta.instrument.optical_element
     filename = f.meta.filename
+    ma_table_name = f.meta.exposure.ma_table_name
     program = f.meta.observation.program
     obsID = f.meta.observation.observation_id
     # other SOC meta data?
@@ -133,6 +134,7 @@ def make_obstable_row(wcs_file):
         "pa": PA,
         "filter": filter_mapping[filter],
         "filename": filename,
+        "ma_table_name": ma_table_name,
         "program": program,
         "OBSID": obsID,
     }
