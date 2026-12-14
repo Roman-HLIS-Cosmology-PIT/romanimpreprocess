@@ -23,11 +23,24 @@ from scipy.special import legendre_p
 
 try:
     from moransi_sourcemasking import make_sourcemask
-except ImportError:  # pragma: no cover
+except ImportError:
+    try:
+        from photutils.background.morans_i import make_morans_i_mask
 
-    def make_sourcemask(*args, **kwargs):
-        """Raise an error if we call this function and we don't have moransi_sourcemasking installed."""
-        raise ImportError("Moran's I sky masking requires the moransi_sourcemasking package")
+        def make_sourcemask(data, **kwargs):
+            """Wrapper to make photutils look like Ferguson's interface."""
+            return make_morans_i_mask(
+                data,
+                patch_size=kwargs.get("patch_size", 20) // 2 * 2 + 1,
+                percent=kwargs.get("threshold_value", 35.0),
+                mask=kwargs.get("bad_mask", None),
+                weights=kwargs.get("weight", None),
+                opening_iterations=kwargs.get("opening_iterations", 2),
+            )
+    except:  # pragma: no cover
+        def make_sourcemask(*args, **kwargs):
+            """Raise an error if we call this function and we don't have moransi_sourcemasking installed."""
+            raise ImportError("Moran's I sky masking requires the moransi_sourcemasking package")
 
 
 def binkxk(arr, k):
