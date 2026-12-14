@@ -16,7 +16,7 @@ from roman_datamodels.dqflags import pixel
 from romanimpreprocess.from_sim import sim_to_isim
 from romanimpreprocess.L1_to_L2 import gen_cal_image, gen_noise_image
 from romanimpreprocess.obsid_table.make_obstable_row import make_obstable_row
-from romanimpreprocess.utils import fpaplot, ipc_linearity, maskhandling, orientation, visualize
+from romanimpreprocess.utils import fpaplot, inspection, ipc_linearity, maskhandling, orientation, visualize
 
 # Settings for this test
 id = 163
@@ -507,6 +507,32 @@ def gencal(cstem, rng):
     assert np.amax(Slin0[dtrim:-dtrim, dtrim:-dtrim]) < 1.5
     assert np.amin(Slin_der[dtrim:-dtrim, dtrim:-dtrim]) > 0.99
     assert np.amax(Slin_der[dtrim:-dtrim, dtrim:-dtrim]) < 1.01
+
+    # inspection
+    out, ldq = inspection.linearity_corrections(
+        cstem + f"_linearitylegendre_{tag:s}_SCA{sca:02d}.asdf", [0.0, 50.0, 500.0, 5000.0]
+    )
+    assert np.shape(out) == (4, N, N)
+    medout = np.nanmedian(out, axis=(1, 2))
+    assert np.allclose(
+        out[:, 512, 512:516],
+        np.array(
+            [
+                [1.0000185, 1.0000175, 1.0000314, 0.9999981],
+                [0.9999902, 1.0000293, 1.0000122, 1.0000179],
+                [1.000083, 1.0001844, 1.0001552, 1.0000187],
+                [1.0008483, 1.0018336, 1.0015552, 1.0001713],
+            ]
+        ),
+        atol=3.0e-4,
+    )
+    assert np.all(np.abs(medout - 1) < 0.005)
+    assert np.all(ldq == 0)
+    out2, _ = inspection.linearity_corrections(
+        cstem + f"_linearitylegendre_{tag:s}_SCA{sca:02d}.asdf", 5000.0
+    )
+    assert np.allclose(out2, out[-1, ...])
+    del out, out2, ldq
 
     ### MASK
 
