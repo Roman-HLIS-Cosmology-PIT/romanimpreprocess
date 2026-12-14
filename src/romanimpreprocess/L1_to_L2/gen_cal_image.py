@@ -753,6 +753,8 @@ def calibrateimage(config, verbose=True):
         "exclude_first": config.get("EXCLUDE_FIRST", True),
         "romanimpreprocess_env": pkg,
     }
+    if skymask_method == "moransi":
+        processinfo["moransi_implementation"] = sky._moransi
 
     # this is for getting the ramp data so we know which range was used
     # (max 127 groups)
