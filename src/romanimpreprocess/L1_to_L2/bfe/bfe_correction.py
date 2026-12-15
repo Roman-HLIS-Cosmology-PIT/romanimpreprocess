@@ -238,3 +238,6 @@ def correct_cube_per_frame(image_cube, kernel, gain=1.,
     corr_cube.mask = image_cube.mask
 
     return corr_cube  / gain
+
+# add a correct_bfe_cube function that wraps the above and makes use of the appropriate metadata
+# to figure out which resultant corresponds to how many reads, etc.
