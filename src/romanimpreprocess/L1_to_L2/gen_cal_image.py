@@ -596,6 +596,10 @@ def calibrateimage(config, verbose=True):
     else:
         mylog.append("skipping IPC correction\n")
 
+    # BFE correction is going to go here
+    # something like:
+    # correct_bfe_cube(data, caldir["bfe"], l1meta, mylog)
+    
     # ramp-fit to a 2D rate ImageModel
     image_model = do_ramp_fit(ramp_model, meta, config, caldir, mylog)
 
