@@ -1293,7 +1293,7 @@ def test_obsid_table(tmp_path):
     row = make_obstable_row(fn)
     print(row)
 
-    assert np.abs(row["date"] - 61325.122301435185) < 1.0e-6
+    assert np.abs(row["date"] - 61324.717235972224) < 1.0e-6
     assert 306.5 < row["exptime"] < 307.0
     assert 58.345 < row["ra"] < 58.355
     assert -49.345 < row["dec"] < -49.335

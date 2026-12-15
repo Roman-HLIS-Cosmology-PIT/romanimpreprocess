@@ -1,10 +1,14 @@
 import os
 import subprocess
 import sys
+from datetime import UTC, datetime
 
+import numpy as np
 from astropy.io import fits
 from astropy.table import Table, unique, vstack
 from astroquery.mast import MastMissions
+
+import romanimpreprocess
 
 from .make_obstable_row import make_obstable_row
 
@@ -26,10 +30,10 @@ def update_table(obsid_table, exp_start, exp_end, tempdir=None):
 
     Returns
     -------
-    FITS table
+    astropy.table.Table
         The observation table of all exposures.
-
     """
+
     # check to see if the obsid table exists, if not, create it
     if os.path.isfile(obsid_table):
         with fits.open(obsid_table) as hdul:
@@ -40,6 +44,13 @@ def update_table(obsid_table, exp_start, exp_end, tempdir=None):
         print("Creating obsid table...")
         header = fits.PrimaryHDU()
         table = None
+
+    # update header with information
+    nkey = 1
+    while f"DT{nkey:06d}" in header.header:
+        nkey += 1
+    header.header[f"DT{nkey:06d}"] = datetime.now(UTC).replace(tzinfo=None).isoformat(timespec="milliseconds")
+    header.header[f"VE{nkey:06d}"] = romanimpreprocess.__version__
 
     # assign mastmissions object to roman
     missions = MastMissions(mission="roman")
@@ -91,11 +102,14 @@ def update_table(obsid_table, exp_start, exp_end, tempdir=None):
 
     # add all the unique new rows to the table, or initialize the table
     table = unique(vstack([table, Table(rows=new_rows)])) if table is not None else Table(rows=new_rows)
-    print(table)
+    table.sort("date")
+    dt = table["date"][1:] - table["date"][:-1]
+    if np.amin(dt) < 3.16 / 86400.0:
+        raise ValueError("Observations less than 1 read apart.")
 
     # save the table to the fits file
     fits.HDUList([header, fits.table_to_hdu(table)]).writeto(obsid_table, overwrite=True)
-    return
+    return table
 
 
 # use case to show that the function itself workds
