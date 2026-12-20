@@ -347,7 +347,7 @@ def writescripts(cfg, outdir=None):
     i = 0
     for dfl in cfg["DATA"]["CORRELATION_DARKS"]:
         for df in _expandfile(dfl):
-            jobscript += "ln -s " + df + "_wfi${USESCA}_dark_uncal.asdf "
+            jobscript += "ln -s " + df + "_wfi${USESCA}_dark_uncal_asdf_to.fits "
             jobscript += "$JOBTMPDIR/indata/99999999_SCA${USESCA}_Noise_" + f"{i+1:03d}" + ".fits\n"
             i += 1
     ndark = i
