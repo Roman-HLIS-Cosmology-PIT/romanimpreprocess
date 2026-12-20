@@ -135,9 +135,9 @@ def make_gain_ipc_files(summaries, sca, outfile):
         convolve(np.where(good_unpack, 0, 1), np.zeros((3, 3)), mode="same", method="direct") < 0.5
     )[4:-4, 4:-4]
 
-    alphaH_unpack = unpack(meanvals["aH"]).astype(np.float32)[4:-4, 4:-4]
-    alphaV_unpack = unpack(meanvals["aV"]).astype(np.float32)[4:-4, 4:-4]
-    alphaD_unpack = unpack(meanvals["aD"]).astype(np.float32)[4:-4, 4:-4]
+    alphaH_unpack = unpack(meanvals["aH"], ny, nx).astype(np.float32)[4:-4, 4:-4]
+    alphaV_unpack = unpack(meanvals["aV"], ny, nx).astype(np.float32)[4:-4, 4:-4]
+    alphaD_unpack = unpack(meanvals["aD"], ny, nx).astype(np.float32)[4:-4, 4:-4]
 
     Kernel = np.zeros((3, 3, nside - 8, nside - 8))
     Kernel[1, 0, :, :] = Kernel[1, 2, :, :] = alphaH_unpack
