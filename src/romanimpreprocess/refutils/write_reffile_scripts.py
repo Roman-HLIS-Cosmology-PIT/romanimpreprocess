@@ -267,7 +267,7 @@ def writescripts(cfg, outdir=None):
 
     # temporary directory
     jobscript += "\n# set up directories\n"
-    jobscript += f"JOBTMPDIR={cfg['DIRS']['STAGING']}/loc-$SLURM_JOB_ID\n"
+    jobscript += f"JOBTMPDIR={cfg['DIRS']['STAGING']}/loc-$SLURM_JOB_ID-$USESCA\n"
     jobscript += "echo $JOBTMPDIR\n\n"
     jobscript += "mkdir -p $JOBTMPDIR\ncd $JOBTMPDIR || exit 1\n# trap 'cd /; rm -r $JOBTMPDIR' EXIT\n"
     jobscript += "# trap 'exit 1' TERM INT\nmkdir indata\n"
@@ -317,7 +317,7 @@ def writescripts(cfg, outdir=None):
                 f.write("DARK:\n")
                 for fn in _expandfile(cfg["DATA"]["CORRELATION_DARKS"][k]):
                     f.write(f"    indata/{fn}_wfi{j:02d}_dark_uncal_asdf_to.fits\n")
-                f.write(f"OUTPUT: {cfg['DIRS']['TARGET']}/{j:02d}/sw-SCA{j:02d}-P{k:03d}_summary.txt\n")
+                f.write(f"OUTPUT: {cfg['DIRS']['TARGET']}/{j:02d}/sw-SCA{j:02d}-P{k:03d}\n")
                 if j == 1:
                     jobscript += (
                         f"echo {cfg['DIRS']['TARGET']}/$USESCA/sw-SCA$USESCA-P{k:03d}_summary.txt"

@@ -155,7 +155,7 @@ DARK:
     indata/r0102701023001001001_0008_wfi12_dark_uncal_asdf_to.fits
     indata/r0102701023001001001_0009_wfi12_dark_uncal_asdf_to.fits
     indata/r0102701023001001001_0010_wfi12_dark_uncal_asdf_to.fits
-OUTPUT: {0:s}/target/12/sw-SCA12-P001_summary.txt
+OUTPUT: {0:s}/target/12/sw-SCA12-P001
 
 # below is passed from the reference file config
 # DETECTOR, LIGHT, DARK, and OUTPUT are written by the Python script
