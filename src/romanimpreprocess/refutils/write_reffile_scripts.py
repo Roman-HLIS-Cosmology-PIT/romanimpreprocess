@@ -243,6 +243,7 @@ def writescripts(cfg, outdir=None):
         cfg["DIRS"][x] = str(Path(cfg["DIRS"][x]).resolve())
 
     account = cfg.get("ACCOUNT", None)
+    timelimit = cfg.get("TIMELIMIT", "24:00:00")
     ncpu = int(cfg.get("CPUS_PER_TASK", 1))
     tag = cfg.get("TAG", "UNKNOWNTAG")
 
@@ -253,7 +254,7 @@ def writescripts(cfg, outdir=None):
     jobscript = "#!/bin/bash\n"
     if account is not None:
         jobscript += f"#SBATCH --account={account}\n"
-    jobscript += f"#SBATCH --ntasks=1\n#SBATCH --cpus-per-task={ncpu}\n"
+    jobscript += f"#SBATCH --ntasks=1\n#SBATCH --cpus-per-task={ncpu}\n#SBATCH --time={timelimit}\n"
     jobscript += "#SBATCH --output=output_%A_%a.log\n#SBATCH --error=error_%A_%a.log\n"
     jobscript += "#SBATCH --array=1-18\n"
     jobscript += f"#SBATCH --job-name=romanref{int(1000 * float(time.time()))}\n"
@@ -268,8 +269,8 @@ def writescripts(cfg, outdir=None):
     jobscript += "\n# set up directories\n"
     jobscript += f"JOBTMPDIR={cfg['DIRS']['STAGING']}/loc-$SLURM_JOB_ID\n"
     jobscript += "echo $JOBTMPDIR\n\n"
-    jobscript += "mkdir -p $JOBTMPDIR\ncd $JOBTMPDIR || exit 1\ntrap 'cd /; rm -r $JOBTMPDIR' EXIT\n"
-    jobscript += "trap 'exit 1' TERM INT\nmkdir indata\n"
+    jobscript += "mkdir -p $JOBTMPDIR\ncd $JOBTMPDIR || exit 1\n# trap 'cd /; rm -r $JOBTMPDIR' EXIT\n"
+    jobscript += "# trap 'exit 1' TERM INT\nmkdir indata\n"
 
     # download script
     jobscript += "\n# download files from MAST\n"
@@ -281,7 +282,7 @@ def writescripts(cfg, outdir=None):
         f.write(make_download_script(files_to_download))
     jobscript += "perl $SLURM_SUBMIT_DIR/dl.pl $USESCA\n\n"
     jobscript += "# stop if any download came back as a tiny error page instead of data\n"
-    jobscript += "nexp=$(cat files.txt linflats.txt | wc -l)\n"
+    jobscript += "nexp=" + str(len(files_to_download)) + "\n"
     jobscript += 'ngot=$(find indata -name "*.asdf" -size +1000k | wc -l)\n'
     jobscript += (
         'if [ "$ngot" -ne "$nexp" ]; then echo "ERROR: only $ngot of $nexp downloads succeeded"; exit 1; fi\n'
