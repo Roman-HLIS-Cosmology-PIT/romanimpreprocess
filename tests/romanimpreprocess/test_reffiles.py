@@ -6,6 +6,7 @@ import os
 import subprocess
 
 import numpy as np
+import pytest
 from romanimpreprocess.refutils import write_reffile_scripts
 
 # test this with a particular configuration
@@ -230,3 +231,16 @@ def test_writescripts(tmp_path):
         "r0101101010001002001_0005_wfi19_dark_uncal.asdf",
         "r0102501011001014001_0010_wfi19_dark_uncal.asdf",
     ]
+
+
+def test_security():
+    """Test for security flags."""
+
+    with pytest.raises(ValueError):
+        write_reffile_scripts.make_download_script([");\n# catch bad command here\n@files = ("])
+
+
+def test_expandfile():
+    """Test for _expandfile utility."""
+
+    assert write_reffile_scripts._expandfile("r0102501011001008001_0007") == ["r0102501011001008001_0007"]

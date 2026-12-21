@@ -28,7 +28,7 @@ def _expandfile(fn):
 
     # convert to list if needed
     if isinstance(fn, str | Path):
-        fn = [fn]
+        return [str(fn)]
 
     out = []
     for f in fn:
