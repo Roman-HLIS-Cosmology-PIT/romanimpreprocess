@@ -398,7 +398,7 @@ def writescripts(cfg, outdir=None):
                     "ln -s $JOBTMPDIR/indata/" + theseflats[i] + "_wfi${USESCA}_dark_uncal_asdf_to.fits "
                 )
                 jobscript += (
-                    " $JOBTMPDIR/indata/99999999_SCA${USESCA}_Flat_" + f"{nblk+1:03d}_{i+1:03d}" + ".fits\n"
+                    " $JOBTMPDIR/indata/99999999_SCA${USESCA}_Flat" + f"{nblk+1:03d}_{i+1:03d}" + ".fits\n"
                 )
             nblk += 1
     jobscript += (
