@@ -405,7 +405,9 @@ def writescripts(cfg, outdir=None):
         f.write(make_linearity_json(cfg, nfiles, ndark))
 
     jobscript += "\n# build linearity file\n"
-    jobscript += "perl $SLURM_SUBMIT_DIR/linearity.pl $USESCA $JOBTMPDIR/indata > linearity_pars_$USESCA.json\n"
+    jobscript += (
+        "perl $SLURM_SUBMIT_DIR/linearity.pl $USESCA $JOBTMPDIR/indata > linearity_pars_$USESCA.json\n"
+    )
     jobscript += "cat linearity_pars_$USESCA.json\n"
     jobscript += "cp linearity_pars_$USESCA.json $TARGETDIR/\n"
     jobscript += "python -m solid_waffle.linearity_run linearity_pars_$USESCA.json\n"
