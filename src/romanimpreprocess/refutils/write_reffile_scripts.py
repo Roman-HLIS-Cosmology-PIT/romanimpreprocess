@@ -256,7 +256,7 @@ def writescripts(cfg, outdir=None):
         jobscript += f"#SBATCH --account={account}\n"
     jobscript += f"#SBATCH --ntasks=1\n#SBATCH --cpus-per-task={ncpu}\n#SBATCH --time={timelimit}\n"
     jobscript += "#SBATCH --output=output_%A_%a.log\n#SBATCH --error=error_%A_%a.log\n"
-    jobscript += "#SBATCH --array=1-18\n"
+    jobscript += "#SBATCH --array=1-18" + (f"%{cfg['N_PARALLEL']}" if "N_PARALLEL" in cfg else "") + "\n"
     jobscript += f"#SBATCH --job-name=romanref{int(1000 * float(time.time()))}\n"
 
     jobscript += "\n# Set up environment\n"
@@ -265,7 +265,7 @@ def writescripts(cfg, outdir=None):
     jobscript += 'export USESCA=$(printf "%02d" $SLURM_ARRAY_TASK_ID)\n'
     jobscript += f"export TARGETDIR={cfg['DIRS']['TARGET']}/$USESCA\n"
 
-    # temporary directory
+    # temporary and target directory
     jobscript += "\n# set up directories\n"
     jobscript += f"JOBTMPDIR={cfg['DIRS']['STAGING']}/loc-$SLURM_JOB_ID-$USESCA\n"
     jobscript += "echo $JOBTMPDIR\n\n"
@@ -273,6 +273,8 @@ def writescripts(cfg, outdir=None):
     jobscript += "# trap 'exit 1' TERM INT\nmkdir indata\n"
 
     # download script
+    lf = cfg["DIRS"]["JOB"] + "/dl-$SLURM_JOB_ID.lock"
+    jobscript += '\nLOCKFILE="' + lf + "\n"
     jobscript += "\n# download files from MAST\n"
     files_to_download = []
     for leaf in ["CORRELATION_FLATS", "CORRELATION_DARKS", "LINEARITY_FLATS"]:
@@ -280,7 +282,10 @@ def writescripts(cfg, outdir=None):
             files_to_download += _expandfile(x)
     with open(cfg["DIRS"]["JOB"] + "/dl.pl", "w") as f:
         f.write(make_download_script(files_to_download))
-    jobscript += "perl $SLURM_SUBMIT_DIR/dl.pl $USESCA\n\n"
+    jobscript += "(\nflock -x 200\n"
+    jobscript += "  perl $SLURM_SUBMIT_DIR/dl.pl $USESCA\n"
+    jobscript += "  mkdir -p $TARGETDIR  # putting target build inside the lock to avoid conflicts\n"
+    jobscript += ') 200>"$LOCKFILE"\n\n'
     jobscript += "# stop if any download came back as a tiny error page instead of data\n"
     jobscript += "nexp=" + str(len(files_to_download)) + "\n"
     jobscript += 'ngot=$(find indata -name "*.asdf" -size +1000k | wc -l)\n'
