@@ -274,7 +274,7 @@ def writescripts(cfg, outdir=None):
 
     # download script
     lf = cfg["DIRS"]["JOB"] + "/dl-$SLURM_JOB_ID.lock"
-    jobscript += '\nLOCKFILE="' + lf + "\n"
+    jobscript += '\nLOCKFILE="' + lf + '"\n'
     jobscript += "\n# download files from MAST\n"
     files_to_download = []
     for leaf in ["CORRELATION_FLATS", "CORRELATION_DARKS", "LINEARITY_FLATS"]:
