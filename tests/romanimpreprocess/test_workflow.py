@@ -16,6 +16,7 @@ from roman_datamodels.dqflags import pixel
 from romanimpreprocess.from_sim import sim_to_isim
 from romanimpreprocess.L1_to_L2 import gen_cal_image, gen_noise_image
 from romanimpreprocess.obsid_table.make_obstable_row import make_obstable_row
+from romanimpreprocess.refutils import makemask
 from romanimpreprocess.utils import fpaplot, inspection, ipc_linearity, maskhandling, orientation, visualize
 
 # Settings for this test
@@ -488,7 +489,7 @@ def gencal(cstem, rng):
                 "Smax": Smax,
                 "Sref": Sref,
                 "dark": dark_slope.astype(np.float32),
-                "pflat": pflat,
+                "pflat": pflat[None, ...],
                 "ramperr": np.ones((2, N, N), dtype=np.uint16),
             }
         }
@@ -546,7 +547,8 @@ def gencal(cstem, rng):
     # dark map
     mask |= np.where(dark_slope > 0.25, np.where(dark_slope > 12.5, 2**11, 2**12), 0).astype(np.uint32)
 
-    asdf.AsdfFile({"roman": {"dq": mask}}).write_to(cstem + f"_mask_{tag:s}_SCA{sca:02d}.asdf")
+    # asdf.AsdfFile({"roman": {"dq": mask}}).write_to(cstem + f"_mask_{tag:s}_SCA{sca:02d}.asdf")
+    makemask.makemask(cstem + f"_mask_{tag:s}_SCA{sca:02d}.asdf", sca)
 
     ### PFLAT
 

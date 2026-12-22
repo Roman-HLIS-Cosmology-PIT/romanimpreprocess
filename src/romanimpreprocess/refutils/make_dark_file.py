@@ -68,7 +68,7 @@ def build(pattern, target, noise_out, sca, outfile, settingsfile):
     del tempave  # free up memory
 
     # pull in the dark current maps
-    with fits.open(sys.argv[3]) as f:
+    with fits.open(noise_out) as f:
         index_dark1 = f[1].header["DARK1"]
         index_dark1_err = f[1].header["DARK1ERR"]
         index_dark2 = f[1].header["DARK2"]
@@ -150,7 +150,7 @@ def build(pattern, target, noise_out, sca, outfile, settingsfile):
 
     ### Read noise ###
 
-    with fits.open(sys.argv[3]) as f:
+    with fits.open(noise_out) as f:
         index_cds = f[1].header["CDS"]
         read_noise = (f[1].data[index_cds, :, :nside] / np.sqrt(2)).astype(np.float32)
         index_reset = f[1].header["RESET"]
