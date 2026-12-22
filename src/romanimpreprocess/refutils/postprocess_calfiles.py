@@ -3,6 +3,7 @@
 import json
 import sys
 from datetime import UTC, datetime
+from pathlib import Path
 
 import asdf
 import numpy as np
@@ -31,6 +32,7 @@ def postprocess(infile, sca, readpatternname):
     None
     """
 
+    file_dir = str(Path(infile).resolve().parent)
     gain = infile.replace("_linearitylegendre_", "_gain_")
     outfile_flat = infile.replace("_linearitylegendre_", "_pflat_")
 
@@ -116,7 +118,7 @@ def postprocess(infile, sca, readpatternname):
     # It could be handled in the simulation, but is easiest to do here to save time.
 
     # get time per frame in seconds
-    with open(f"linearity_pars_{sca:02d}.json") as f:
+    with open(f"{file_dir}/linearity_pars_{sca:02d}.json") as f:
         lpars = json.load(f)
     tframe = 3.04
     if "TFRAME" in lpars:

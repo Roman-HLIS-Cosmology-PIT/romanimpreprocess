@@ -186,6 +186,11 @@ def make_linearity_json(cfg, nfiles, ndark):
     perlscript += '\n# we want SIGN=1 for an increasing ramp\nprint qq~"SIGN": 1,\\n~;\n'
     perlscript += 'print qq~"SLOPECUT": ' + str(cfg.get("SLOPECUT", 0.25)) + ",\\n~;\n"
 
+    # additional parameters for the weighting, if requested
+    for ap in ["WEIGHT_ALPHA", "WEIGHT_BETA"]:
+        if ap in cfg:
+            perlscript += 'print qq~"' + ap + '": ' + str(cfg[ap]) + ",\\n~;\n"
+
     # where to get the bias value (so linearized signal is set to 0 and its derivative is set to 1 here)
     # "PATH" is where to find the bias in the asdf tree
     # note this is from .asdf so SLICE=1 takes the *2nd* frame as a bias

@@ -4,10 +4,14 @@ import copy
 import json
 import os
 import subprocess
+import tarfile
+from pathlib import Path
 
+import asdf
 import numpy as np
 import pytest
-from romanimpreprocess.refutils import write_reffile_scripts
+import requests
+from romanimpreprocess.refutils import make_gain_file, write_reffile_scripts
 
 # test this with a particular configuration
 CFG_YAML = """---
@@ -171,6 +175,109 @@ TIME: 2 7 8 13
 HOTPIX: 1000 2000 0.1 0.1
 """
 
+SW_CFGS = [
+    """# Header written by Python
+DETECTOR: WFI01
+LIGHT:
+    indata/r0102701022001007001_0001_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701022001007001_0002_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701022001007001_0003_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701022001007001_0004_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701022001007001_0005_wfi01_dark_uncal_asdf_to.fits
+DARK:
+    indata/r0102701023001001001_0001_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701023001001001_0002_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701023001001001_0003_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701023001001001_0004_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701023001001001_0005_wfi01_dark_uncal_asdf_to.fits
+OUTPUT: /users/PCON0003/cond0007/ref1/target1/01/sw-SCA01-P000
+FORMAT: 1
+CHAR: Advanced 1 3 3 bfe
+TIMEREF: 1
+NBIN: 32 32
+FULLNL: True True True
+NLPOLY: 4 2 14
+IPCSUB: True
+TIME: 2 7 8 13
+HOTPIX: 1000 2000 0.1 0.1
+""",
+    """# Header written by Python
+DETECTOR: WFI01
+LIGHT:
+    indata/r0102701022001008001_0001_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701022001008001_0002_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701022001008001_0003_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701022001008001_0004_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701022001008001_0005_wfi01_dark_uncal_asdf_to.fits
+DARK:
+    indata/r0102701023001001001_0006_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701023001001001_0007_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701023001001001_0008_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701023001001001_0009_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701023001001001_0010_wfi01_dark_uncal_asdf_to.fits
+OUTPUT: /users/PCON0003/cond0007/ref1/target1/01/sw-SCA01-P001
+FORMAT: 1
+CHAR: Advanced 1 3 3 bfe
+TIMEREF: 1
+NBIN: 32 32
+FULLNL: True True True
+NLPOLY: 4 2 14
+IPCSUB: True
+TIME: 2 7 8 13
+HOTPIX: 1000 2000 0.1 0.1
+""",
+    """# Header written by Python
+DETECTOR: WFI01
+LIGHT:
+    indata/r0102701023001007001_0001_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701023001007001_0002_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701023001007001_0003_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701023001007001_0004_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701023001007001_0005_wfi01_dark_uncal_asdf_to.fits
+DARK:
+    indata/r0102701023001002001_0001_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701023001002001_0002_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701023001002001_0003_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701023001002001_0004_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701023001002001_0005_wfi01_dark_uncal_asdf_to.fits
+OUTPUT: /users/PCON0003/cond0007/ref1/target1/01/sw-SCA01-P002
+FORMAT: 1
+CHAR: Advanced 1 3 3 bfe
+TIMEREF: 1
+NBIN: 32 32
+FULLNL: True True True
+NLPOLY: 4 2 14
+IPCSUB: True
+TIME: 2 7 8 13
+HOTPIX: 1000 2000 0.1 0.1
+""",
+    """# Header written by Python
+DETECTOR: WFI01
+LIGHT:
+    indata/r0102701023001008001_0001_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701023001008001_0002_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701023001008001_0003_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701023001008001_0004_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701023001008001_0005_wfi01_dark_uncal_asdf_to.fits
+DARK:
+    indata/r0102701023001002001_0006_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701023001002001_0007_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701023001002001_0008_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701023001002001_0009_wfi01_dark_uncal_asdf_to.fits
+    indata/r0102701023001002001_0010_wfi01_dark_uncal_asdf_to.fits
+OUTPUT: /users/PCON0003/cond0007/ref1/target1/01/sw-SCA01-P003
+FORMAT: 1
+CHAR: Advanced 1 3 3 bfe
+TIMEREF: 1
+NBIN: 32 32
+FULLNL: True True True
+NLPOLY: 4 2 14
+IPCSUB: True
+TIME: 2 7 8 13
+HOTPIX: 1000 2000 0.1 0.1
+""",
+]
+
 
 def test_writescripts(tmp_path):
     """Test for whether we can write the script correctly."""
@@ -231,6 +338,62 @@ def test_writescripts(tmp_path):
         "r0101101010001002001_0005_wfi19_dark_uncal.asdf",
         "r0102501011001014001_0010_wfi19_dark_uncal.asdf",
     ]
+
+
+def test_makegainfile(tmp_path):
+    """Test of making a gain & IPC file."""
+
+    tmp_path = str(tmp_path)
+
+    # download the files
+    response = requests.get(
+        "https://github.com/Roman-HLIS-Cosmology-PIT/romanimpreprocess/wiki/test-files/summaries.tar.gz"
+    )
+    response.raise_for_status()
+    with open(tmp_path + "/summaries.tar.gz", "wb") as f:
+        f.write(response.content)
+    with tarfile.open(tmp_path + "/summaries.tar.gz", "r:gz") as f:
+        f.extractall(path=tmp_path, filter="data")
+
+    # make summary table
+    with open(tmp_path + "/summary-list.txt", "w") as f:
+        for j in range(4):
+            f.write(f"{tmp_path}/sw-SCA01-P{j:03d}_summary.txt\n")
+            with open(f"{tmp_path}/sw-SCA01-P{j:03d}_config.txt", "w") as fc:
+                fc.write(SW_CFGS[j])
+
+    # gain & IPC
+    make_gain_file.make_gain_ipc_files(tmp_path + "/summary-list.txt", 1, tmp_path + "/temp_gain_WFI01.asdf")
+    with asdf.open(tmp_path + "/temp_gain_WFI01.asdf") as af:
+        assert np.allclose(
+            af["roman"]["data"][64::1024, 64::1024],
+            np.array(
+                [
+                    [2.0129454, 2.0151463, 1.9924954, 2.020286],
+                    [1.9651705, 1.9859226, 1.9766626, 1.9838705],
+                    [2.0053492, 1.9648409, 1.902744, 1.9503318],
+                    [1.9766243, 1.9858745, 1.9341938, 1.9770604],
+                ]
+            ),
+            atol=3.0e-4,
+        )
+    with asdf.open(tmp_path + "/temp_ipc4d_WFI01.asdf") as af:
+        assert np.all(np.abs(np.sum(af["roman"]["data"], axis=(0, 1)) - 1) < 1.0e-4)
+        assert np.allclose(
+            af["roman"]["data"][:, :, 64, 3136],
+            np.array(
+                [
+                    [3.27916379e-04, 1.04888454e-02, 3.27916379e-04],
+                    [1.25893243e-02, 9.52531995e-01, 1.25893243e-02],
+                    [3.27916379e-04, 1.04888454e-02, 3.27916379e-04],
+                ]
+            ),
+            atol=5.0e-5,
+        )
+
+    # cleanup
+    Path(tmp_path + "/temp_gain_WFI01.asdf").unlink()
+    Path(tmp_path + "/temp_ipc4d_WFI01.asdf").unlink()
 
 
 def test_security():
