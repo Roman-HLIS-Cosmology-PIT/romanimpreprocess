@@ -1,4 +1,6 @@
-"""This script makes a p-flat and saturation file from a linearitylegendre file."""
+"""This script makes a p-flat and saturation file from a linearitylegendre file,
+correcting for ice relative response on the detector.
+"""
 
 import json
 import sys
@@ -12,10 +14,10 @@ from astropy.io import fits
 
 from romanimpreprocess.pars import g_ideal  # get the ideal gain
 from romanimpreprocess.utils import ipc_linearity
-from romanimpreprocess.utils.sky import medfit
+from solid_waffle.ice.response import get_relative_response_led
 
 
-def postprocess(infile, sca, readpatternname):
+def postprocess(infile, sca, readpatternname, ice_file, mjd, led_band):
     """Postprocess script for reference file build.
 
     Parameters
@@ -26,6 +28,12 @@ def postprocess(infile, sca, readpatternname):
         Which chip is this for? (1-18)
     readpatternname : str
         Name of the read pattern.
+    ice_file : str
+        Path to the ice reference ASDF file.
+    mjd : float
+        The MJD timestamp of the flat observation.
+    led_band : int
+        The LED band index (1 = bluest, 6 = reddest).
 
     Returns
     -------
@@ -40,27 +48,37 @@ def postprocess(infile, sca, readpatternname):
         with asdf.open(gain) as g:
             pflat = f["roman"]["pflat"][0, :, :]
 
-            # quadratic fit
-            coefs, pflatmed = medfit(pflat, N=6, order=2)
-            print(coefs)
-            pflat /= pflatmed
+            # 1. Normalize pflat by an overall constant over the focal plane (median)
+            pflat_constant = np.median(pflat)
+            pflat /= pflat_constant
 
             """This scaling will be replaced in the future
         when we have a measurement of the L-flat.
         """
             pflat *= g_ideal / np.median(g["roman"]["data"])
 
+    # 2. Compute and divide out the relative response due to detector ice
+    with asdf.open(ice_file) as ice_tree:
+        rel_response, ice_dq = get_relative_response_led(ice_tree, mjd, led_band)
+
+    # Divide out the ice relative response pixel by pixel
+    pflat /= rel_response
+
     # clip and flag outliers -- usually low response
     dq = np.zeros(np.shape(pflat), dtype=np.uint32)
     dq |= np.where(pflat < 0.01, 1, 0).astype(np.uint32)
     dq |= np.where(pflat > 1.99, 1, 0).astype(np.uint32)
+
+    # Include flagged pixels from ice data quality 
+    dq |= ice_dq.astype(np.uint32)
+
     pflat = np.clip(pflat, 0.01, 1.99)
 
     tree = {
         "roman": {
             "meta": {
                 "author": "postprocess_calfiles.py",
-                "description": "postprocess_calfiles.py",
+                "description": "postprocess_calfiles.py with ice relative response correction",
                 "instrument": {"detector": f"WFI{sca:02d}", "name": "WFI"},
                 "origin": "PIT - romanimpreprocess",
                 "date": datetime.now(UTC).isoformat(),
@@ -72,7 +90,7 @@ def postprocess(infile, sca, readpatternname):
             "data": pflat.astype(np.float32),
             "dq": dq,
         },
-        "notes": {"src": infile},
+        "notes": {"src": infile, "ice_file": ice_file, "mjd": mjd, "led_band": led_band},
     }
 
     asdf.AsdfFile(tree).write_to(outfile_flat)
@@ -193,5 +211,8 @@ if __name__ == "__main__":  # pragma: no cover
     infile = sys.argv[1]
     sca = int(sys.argv[2])
     readpatternname = sys.argv[3]
+    ice_file = sys.argv[4]
+    mjd = float(sys.argv[5])
+    led_band = int(sys.argv[6])
 
-    postprocess(infile, sca, readpatternname)
+    postprocess(infile, sca, readpatternname, ice_file, mjd, led_band)
