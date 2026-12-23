@@ -11,13 +11,13 @@ import asdf
 import numpy as np
 import yaml
 from astropy.io import fits
+from solid_waffle.ice.response import get_relative_response_led
 
 from romanimpreprocess.pars import g_ideal  # get the ideal gain
 from romanimpreprocess.utils import ipc_linearity
-from solid_waffle.ice.response import get_relative_response_led
 
 
-def postprocess(infile, sca, readpatternname, ice_file, mjd, led_band):
+def postprocess(infile, sca, readpatternname, ice_file=None, mjd=None, led_band=None):
     """Postprocess script for reference file build.
 
     Parameters
@@ -28,12 +28,16 @@ def postprocess(infile, sca, readpatternname, ice_file, mjd, led_band):
         Which chip is this for? (1-18)
     readpatternname : str
         Name of the read pattern.
-    ice_file : str
-        Path to the ice reference ASDF file.
-    mjd : float
-        The MJD timestamp of the flat observation.
-    led_band : int
-        The LED band index (1 = bluest, 6 = reddest).
+    ice_file : str, optional
+        Path to the ice reference ASDF file. If not provided, skips the ice correction
+        (this is mostly useful for de-bugging; we plan to always include the correction
+        when running the pipeline).
+    mjd : float, optional
+        The MJD timestamp of the flat observation. If not given, pulls this information
+        from the metadata in `infile`.
+    led_band : int, optional
+        The LED band index (1 = bluest, 6 = reddest). If not given, pulls this information
+        from the metadata in `infile`.
 
     Returns
     -------
@@ -46,30 +50,36 @@ def postprocess(infile, sca, readpatternname, ice_file, mjd, led_band):
 
     with asdf.open(infile) as f:
         with asdf.open(gain) as g:
+            k = 0  # which index to use for the P-flat
             pflat = f["roman"]["pflat"][0, :, :]
+            use_mjd = mjd if mjd is not None else np.mean(f["roman"]["meta"]["mjd"][k])
+            use_led_band = led_band if led_band is not None else f["roman"]["meta"]["rcs_led"][k]
 
             # 1. Normalize pflat by an overall constant over the focal plane (median)
             pflat_constant = np.median(pflat)
             pflat /= pflat_constant
 
             """This scaling will be replaced in the future
-        when we have a measurement of the L-flat.
-        """
+            when we have a measurement of the L-flat.
+            """
             pflat *= g_ideal / np.median(g["roman"]["data"])
 
-    # 2. Compute and divide out the relative response due to detector ice
-    with asdf.open(ice_file) as ice_tree:
-        rel_response, ice_dq = get_relative_response_led(ice_tree, mjd, led_band)
+            # 2. Compute and divide out the relative response due to detector ice
+            if ice_file is not None:
+                with asdf.open(ice_file) as ice_tree:
+                    rel_response, ice_dq = get_relative_response_led(ice_tree, use_mjd, use_led_band)
 
-    # Divide out the ice relative response pixel by pixel
-    pflat /= rel_response
+            # interpolated ice is probably OK, so we won't propagate the dq flags
+
+            # Divide out the ice relative response pixel by pixel
+            pflat /= rel_response
 
     # clip and flag outliers -- usually low response
     dq = np.zeros(np.shape(pflat), dtype=np.uint32)
     dq |= np.where(pflat < 0.01, 1, 0).astype(np.uint32)
     dq |= np.where(pflat > 1.99, 1, 0).astype(np.uint32)
 
-    # Include flagged pixels from ice data quality 
+    # Include flagged pixels from ice data quality
     dq |= ice_dq.astype(np.uint32)
 
     pflat = np.clip(pflat, 0.01, 1.99)
@@ -211,8 +221,8 @@ if __name__ == "__main__":  # pragma: no cover
     infile = sys.argv[1]
     sca = int(sys.argv[2])
     readpatternname = sys.argv[3]
-    ice_file = sys.argv[4]
-    mjd = float(sys.argv[5])
-    led_band = int(sys.argv[6])
+    ice_file = sys.argv[4] if len(sys.argv) > 4 else None
+    mjd = float(sys.argv[5]) if len(sys.argv) > 5 else None
+    led_band = int(sys.argv[6]) if len(sys.argv) > 6 else None
 
     postprocess(infile, sca, readpatternname, ice_file, mjd, led_band)

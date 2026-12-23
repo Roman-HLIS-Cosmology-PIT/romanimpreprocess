@@ -14,6 +14,7 @@ import requests
 from astropy.io import fits
 from numpy.random import RandomState
 from romanimpreprocess.refutils import make_dark_file, make_gain_file, write_reffile_scripts
+from romanimpreprocess.utils import basicinfo
 
 # test this with a particular configuration
 CFG_YAML = """---
@@ -503,6 +504,30 @@ def test_make_dark_file(tmp_path):
     Path(tmp_path + "/test_dark_WFI06_asdf_data.fits").unlink()
     Path(tmp_path + "/test_read_WFI06.asdf").unlink()
     Path(tmp_path + "/test_read_WFI06_asdf_data.fits").unlink()
+
+
+def test_basicinfo(tmp_path):
+    """Test for basic info. Makes a stub file that just has metadata."""
+
+    fn = str(tmp_path) + "/simple.asdf"
+    d = np.zeros((5, 32, 32), dtype=np.uint16)
+    d[0] = 16
+    d[1] = 20
+    d[2] = 24
+    d[3] = 28
+    d[4] = 32
+    asdf.AsdfFile(
+        {"roman": {"data": d, "meta": {"rcs": True, "exposure": {"read_pattern": [[1], [2], [3], [4], [5]]}}}}
+    ).write_to(fn)
+    s = basicinfo.getdata(fn).split("\n")
+    assert s[0].split("/")[-1] == "simple.asdf"
+    assert s[1] == "reads [1 2 3 4 5]"
+    ms = s[2].split(" ")
+    assert ms[0] == "median"
+    assert ms[1] == "slope"
+    assert 3.99 < float(ms[2]) < 4.01
+    assert ms[3] == "DN/frame"
+    assert s[3] == "rcs = True"
 
 
 def test_security():

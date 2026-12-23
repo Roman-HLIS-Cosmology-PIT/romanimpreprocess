@@ -22,9 +22,9 @@ def getdata(fn):
         The file name, median illumination, and ACS information.
     """
 
-    out = f"{sys.argv[1]}\n"
+    out = f"{fn}\n"
 
-    with asdf.open(sys.argv[1]) as a:
+    with asdf.open(fn) as a:
         d = a["roman"]["data"].astype(np.float32)
         t = np.array(a["roman"]["meta"]["exposure"]["read_pattern"]).ravel()
 

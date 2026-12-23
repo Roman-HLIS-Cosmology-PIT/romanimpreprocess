@@ -134,6 +134,10 @@ def make_linearity_json(cfg, nfiles, ndark):
     perlscript += "# TSTART is the first time to use in the ramp (starting at 1).\n"
     perlscript += 'print qq~"RAMPS": [\\n~;\n'
 
+    # which slice to start with?
+    # 1 = read-reset, 2 = 1st read after reset, 3 = next available read
+    tstart = cfg.get("TSTART", 3)
+
     # flats
     for k in range(len(nfiles)):
         perlscript += f"# flat group {k} of {len(nfiles)}:\n"
@@ -144,7 +148,7 @@ def make_linearity_json(cfg, nfiles, ndark):
         )
         perlscript += 'print qq~  "START": 1,\\n~;\n'
         perlscript += 'print qq~  "NRAMP": ' + str(nfiles[k]) + ",\\n~;\n"
-        perlscript += 'print qq~  "TSTART": 3\\n~;\n'
+        perlscript += 'print qq~  "TSTART": ' + str(tstart) + "\\n~;\n"
         perlscript += "print qq~\\},\\n~;\n"
 
     # darks
@@ -156,7 +160,7 @@ def make_linearity_json(cfg, nfiles, ndark):
     perlscript += 'print qq~  "FILE": "$INDIR/99999999_SCA$SCA\\_Noise_001.fits",\\n~;\n'
     perlscript += 'print qq~  "START": 1,\\n~;\n'
     perlscript += 'print qq~  "NRAMP": ' + str(ndark) + ",\\n~;\n"
-    perlscript += 'print qq~  "TSTART": 3\\n~;\n'
+    perlscript += 'print qq~  "TSTART": ' + str(tstart) + "\\n~;\n"
     perlscript += "print qq~\\}\\n~;\n"
     perlscript += "\nprint qq~],\\n~;\n"
     perlscript += (
