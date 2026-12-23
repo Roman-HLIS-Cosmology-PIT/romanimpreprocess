@@ -11,7 +11,9 @@ import asdf
 import numpy as np
 import pytest
 import requests
-from romanimpreprocess.refutils import make_gain_file, write_reffile_scripts
+from astropy.io import fits
+from numpy.random import RandomState
+from romanimpreprocess.refutils import make_dark_file, make_gain_file, write_reffile_scripts
 
 # test this with a particular configuration
 CFG_YAML = """---
@@ -394,6 +396,113 @@ def test_makegainfile(tmp_path):
     # cleanup
     Path(tmp_path + "/temp_gain_WFI01.asdf").unlink()
     Path(tmp_path + "/temp_ipc4d_WFI01.asdf").unlink()
+
+
+def test_make_dark_file(tmp_path):
+    """Test the plumbing for making dark files."""
+
+    tmp_path = str(tmp_path)
+
+    # make simulated MA table
+    with open(tmp_path + "/settings.yaml", "w") as f:
+        f.write("---\n")
+        f.write("READS: [0, 1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 9]\n")
+        f.write("...\n")
+
+    # make the noise realizations
+    rs = RandomState(12345)
+    for ifile in range(4):
+        data = np.zeros((10, 4096, 4224), dtype=np.uint16)
+        for i in range(10):
+            image = np.zeros((4096, 4224))
+            image[:, -128:] = rs.normal(loc=24000.0, scale=2.0, size=(4096, 128))
+            image[:, :-128] = 500
+            image[4:4092, 4:4092] = 500 + 10 * i
+            image[128:256, 512:640] = 500 + 20 * i
+            image[:, :-128] += rs.normal(loc=0.0, scale=5.0, size=(4096, 4096))
+            image[4:4092, 4:4092] += rs.normal(loc=0.0, scale=12.0, size=(4088, 4088))
+            data[i] = np.clip(image, 0, 65535).astype(np.uint16)
+        fits.PrimaryHDU(data).writeto(tmp_path + f"/sim_noise_{ifile+1:03d}.fits")
+        del data
+
+    # dark cube -- just filling in some test values, not physical
+    darkcurrent = np.zeros((6, 4096, 4096), dtype=np.float32)
+    darkcurrent[0, 4:-4, 4:-4] = 10.0 / 3.04
+    darkcurrent[0, 128:256, 512:640] = 20.0 / 3.04
+    darkcurrent[2] = darkcurrent[0]
+    darkcurrent[1:4:2, ...] = 0.1
+    darkcurrent[4] = 5.0 * np.sqrt(2)
+    darkcurrent[4, 4:-4, 4:-4] = 13.0 * np.sqrt(2)
+    darkcurrent[5] = 28.0
+    x = fits.ImageHDU(darkcurrent)
+    x.header["DARK1"] = 0
+    x.header["DARK1ERR"] = 1
+    x.header["DARK2"] = 2
+    x.header["DARK2ERR"] = 3
+    x.header["CDS"] = 4
+    x.header["RESET"] = 5
+    x.header["ACN"] = 0.1  # I think this isn't implemented yet but I'm passing it through
+    x.header["C_PINK"] = 0.5
+    x.header["U_PINK"] = 0.2
+    amp33 = np.zeros((2, 4096, 128), dtype=np.float32)
+    amp33[0] = 24000.0
+    amp33[1] = 2.0
+    x33 = fits.ImageHDU(amp33, name="AMP33")
+    x33.header["M_PINK"] = 0.8
+    x33.header["RU_PINK"] = 0.5
+    fits.HDUList([fits.PrimaryHDU(), x, x33]).writeto(tmp_path + "/noise_summary.fits")
+    del darkcurrent, amp33
+
+    # the build command
+    make_dark_file.build(
+        "LET_IT_SNOW_MA_TABLE",
+        tmp_path + "/sim_noise_001.fits",
+        tmp_path + "/noise_summary.fits",
+        6,
+        tmp_path + "/test_dark_WFI06.asdf",
+        tmp_path + "/settings.yaml",
+    )
+
+    # will put some tests here
+    with asdf.open(tmp_path + "/test_dark_WFI06.asdf") as af:
+        meanread = [0.0, 1.0, 2.5, 4.5, 6.5, 8.0]
+        nr = [1, 1, 2, 2, 2, 1]
+        image = np.zeros((4096, 4224))
+        for i in range(6):
+            image[:, -128:] = 24000
+            image[:, :-128] = 500
+            image[4:4092, 4:4092] = 500 + 10 * meanread[i]
+            image[128:256, 512:640] = 500 + 20 * meanread[i]
+            err = af["roman"]["data"][i] - image[:, :4096]
+            err = np.mean(err.reshape((1024, 4, 1024, 4)), axis=(1, 3))
+            assert 1.5 < np.mean(err**2 * nr[i]) ** 0.5 < 1.9
+        del image
+
+    # dark slope test
+    target = np.zeros((4096, 4096), dtype=np.float32)
+    target[4:-4, 4:-4] = 10.0 / 3.04
+    target[128:256, 512:640] = 20.0 / 3.04
+    with asdf.open(tmp_path + "/test_dark_WFI06.asdf") as af:
+        assert np.allclose(af["roman"]["dark_slope"], target, rtol=1.0e-4)
+    del target
+
+    # read noise test
+    with asdf.open(tmp_path + "/test_read_WFI06.asdf") as af:
+        assert 12.5 < np.median(af["roman"]["data"]) < 13.5
+        assert 27.0 < np.median(af["roman"]["resetnoise"]) < 29.0
+        assert 0.09 < af["roman"]["anc"]["ACN"] < 0.11
+        assert 0.49 < af["roman"]["anc"]["C_PINK"] < 0.51
+        assert 0.19 < af["roman"]["anc"]["U_PINK"] < 0.21
+        assert af["roman"]["anc"]["UNIT"] == "DN"
+
+    # cleanup
+    for ifile in range(4):
+        Path(tmp_path + f"/sim_noise_{ifile+1:03d}.fits").unlink()
+    Path(tmp_path + "/noise_summary.fits").unlink()
+    Path(tmp_path + "/test_dark_WFI06.asdf").unlink()
+    Path(tmp_path + "/test_dark_WFI06_asdf_data.fits").unlink()
+    Path(tmp_path + "/test_read_WFI06.asdf").unlink()
+    Path(tmp_path + "/test_read_WFI06_asdf_data.fits").unlink()
 
 
 def test_security():
