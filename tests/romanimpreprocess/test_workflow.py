@@ -1304,6 +1304,7 @@ def test_obsid_table(tmp_path):
     assert row["filename"] == "r0106202001001001001_0001_wfi05_f062_wcs.asdf"
 
 
+@pytest.mark.filterwarnings("ignore:.*meta.filename.*")
 def test_run_all(tmp_path):
     """Main workflow test."""
 

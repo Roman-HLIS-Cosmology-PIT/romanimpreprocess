@@ -191,7 +191,7 @@ def make_linearity_json(cfg, nfiles, ndark):
     perlscript += 'print qq~"SLOPECUT": ' + str(cfg.get("SLOPECUT", 0.25)) + ",\\n~;\n"
 
     # additional parameters for the weighting, if requested
-    for ap in ["WEIGHT_ALPHA", "WEIGHT_BETA"]:
+    for ap in ["WEIGHT_ALPHA", "WEIGHT_BETA", "WEIGHT_GAMMA"]:
         if ap in cfg:
             perlscript += 'print qq~"' + ap + '": ' + str(cfg[ap]) + ",\\n~;\n"
 
