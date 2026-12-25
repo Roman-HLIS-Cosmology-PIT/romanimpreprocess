@@ -451,7 +451,23 @@ def test_make_dark_file(tmp_path):
     x33 = fits.ImageHDU(amp33, name="AMP33")
     x33.header["M_PINK"] = 0.8
     x33.header["RU_PINK"] = 0.5
-    fits.HDUList([fits.PrimaryHDU(), x, x33]).writeto(tmp_path + "/noise_summary.fits")
+
+    # this will fail and go to the fallback of a zero array
+    fits.HDUList([fits.PrimaryHDU(), x]).writeto(tmp_path + "/noise_summary.fits")
+    make_dark_file.build(
+        "LET_IT_SNOW_MA_TABLE",
+        tmp_path + "/sim_noise_001.fits",
+        tmp_path + "/noise_summary.fits",
+        6,
+        tmp_path + "/test_dark_WFI06.asdf",
+        tmp_path + "/settings.yaml",
+    )
+    with asdf.open(tmp_path + "/test_read_WFI06.asdf") as af:
+        assert not af["roman"]["amp33"]["valid"]
+        assert np.all(af["roman"]["amp33"]["med"] == 0)
+
+    # now do it right
+    fits.HDUList([fits.PrimaryHDU(), x, x33]).writeto(tmp_path + "/noise_summary.fits", overwrite=True)
     del darkcurrent, amp33
 
     # the build command

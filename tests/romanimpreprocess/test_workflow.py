@@ -851,6 +851,21 @@ def run_all(tmp_path, subtr, checkdata, cleanup=True):
         p["window_ystop"] = 2955
         a.write_to(tmp_dir + f"/OUT-L1/sim_L1_{band:s}_{id:d}_16.asdf")
 
+    # utility test for "pseudo-"L1->L2
+    arr_p, dq_p = inspection.simple_extract_lcds(
+        tmp_dir + f"/OUT-L1/sim_L1_{band:s}_{id:d}_{sca:d}.asdf",
+        caldir["linearitylegendre"],
+        samples=((0 if subtr else 1), -1),
+    )
+    assert np.shape(arr_p) == (4096, 4096)
+    assert np.shape(dq_p) == (4096, 4096)
+    ct_thresh = np.array(
+        [np.count_nonzero(arr_p[1144:1160, 1796:1812] > 10 ** (iii + 2)) for iii in range(3)]
+    )
+    assert 9 <= ct_thresh[2] <= 11
+    assert 66 <= ct_thresh[1] <= 80
+    assert 130 <= ct_thresh[0] <= 160
+
     # Below here is stuff for Level 1-->2
 
     c2 = {

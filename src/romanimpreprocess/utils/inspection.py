@@ -1,4 +1,4 @@
-"""Tools for inspecting reference files."""
+"""Tools for inspecting reference files and applications."""
 
 import asdf
 import numpy as np
@@ -70,3 +70,61 @@ def linearity_corrections(linearity_file, delta_signal_target):
             dq |= ddq
 
     return out, dq
+
+
+def simple_extract_lcds(exposure_file, linearity_file, samples=None):
+    """Minimal tool to extract a linearized CDS.
+
+    This does a linearity correction and synthetic CDS, but no further processing. So to take an input
+    field file ``in.asdf`` and linearity file ``linearity.asdf``, and make the linearized DN image
+    ``out.fits``, you can use:
+
+    .. code-block: python
+
+        from astropy.io import fits
+        from romanimpreprocess.utils.inspection import simple_extract_flat
+        fits.PrimaryHDU(simple_extract_flat("in.asdf", "linearity.asdf")[0]).writeto("out.fits")
+
+    Parameters
+    ----------
+    exposure_file : str
+        The name of the exposure file.
+    linearity_file : str
+        The linearity reference file.
+    samples : (int, int), optional
+        Which resultants to use from the data array; the default is (0, -1)
+        (first and last; note these are from the data array, so "0" is the first
+        resultant after the reset-read).
+
+    Returns
+    -------
+    arr, dq : np.ndarray
+        2D synthetic CDS image (`arr`) and data quality array (`dq`) in linearized DN.
+    """
+
+    if samples is None:
+        samples = (0, -1)  # default is first & last
+
+    # read the two data slices
+    with asdf.open(exposure_file) as af:
+        if "data_encoding_offset" in af["roman"]["meta"]["instrument"]:
+            dec = (
+                np.int32(0)
+                if af["roman"]["meta"]["instrument"].get("l1_data_encoding_offset_removed", False)
+                else af["roman"]["meta"]["instrument"]["data_encoding_offset"]
+            )
+            _offset = (
+                np.int32(0)
+                if af["roman"]["meta"]["instrument"].get("l1_reference_read_added", False)
+                else (af["roman"]["reference_read"].astype(np.int32) - dec)
+            )
+        else:
+            _offset = 0
+        data1 = af["roman"]["data"][samples[0]].astype(np.int32) + _offset
+        data2 = af["roman"]["data"][samples[1]].astype(np.int32) + _offset
+
+    # now the linearity correction
+    Slin1, _ = linearity(data1, linearity_file)
+    Slin2, dq = linearity(data2, linearity_file)
+    arr = Slin2 - Slin1
+    return arr, dq
