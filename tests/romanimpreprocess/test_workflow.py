@@ -16,6 +16,7 @@ from roman_datamodels.dqflags import pixel
 from romanimpreprocess.from_sim import sim_to_isim
 from romanimpreprocess.L1_to_L2 import gen_cal_image, gen_noise_image
 from romanimpreprocess.obsid_table.make_obstable_row import make_obstable_row
+from romanimpreprocess.refutils import makemask
 from romanimpreprocess.utils import fpaplot, inspection, ipc_linearity, maskhandling, orientation, visualize
 
 # Settings for this test
@@ -488,7 +489,7 @@ def gencal(cstem, rng):
                 "Smax": Smax,
                 "Sref": Sref,
                 "dark": dark_slope.astype(np.float32),
-                "pflat": pflat,
+                "pflat": pflat[None, ...],
                 "ramperr": np.ones((2, N, N), dtype=np.uint16),
             }
         }
@@ -546,7 +547,8 @@ def gencal(cstem, rng):
     # dark map
     mask |= np.where(dark_slope > 0.25, np.where(dark_slope > 12.5, 2**11, 2**12), 0).astype(np.uint32)
 
-    asdf.AsdfFile({"roman": {"dq": mask}}).write_to(cstem + f"_mask_{tag:s}_SCA{sca:02d}.asdf")
+    # asdf.AsdfFile({"roman": {"dq": mask}}).write_to(cstem + f"_mask_{tag:s}_SCA{sca:02d}.asdf")
+    makemask.makemask(cstem + f"_mask_{tag:s}_SCA{sca:02d}.asdf", sca)
 
     ### PFLAT
 
@@ -848,6 +850,21 @@ def run_all(tmp_path, subtr, checkdata, cleanup=True):
         p["window_ystart"] = 2940
         p["window_ystop"] = 2955
         a.write_to(tmp_dir + f"/OUT-L1/sim_L1_{band:s}_{id:d}_16.asdf")
+
+    # utility test for "pseudo-"L1->L2
+    arr_p, dq_p = inspection.simple_extract_lcds(
+        tmp_dir + f"/OUT-L1/sim_L1_{band:s}_{id:d}_{sca:d}.asdf",
+        caldir["linearitylegendre"],
+        samples=((0 if subtr else 1), -1),
+    )
+    assert np.shape(arr_p) == (4096, 4096)
+    assert np.shape(dq_p) == (4096, 4096)
+    ct_thresh = np.array(
+        [np.count_nonzero(arr_p[1144:1160, 1796:1812] > 10 ** (iii + 2)) for iii in range(3)]
+    )
+    assert 9 <= ct_thresh[2] <= 11
+    assert 66 <= ct_thresh[1] <= 80
+    assert 130 <= ct_thresh[0] <= 160
 
     # Below here is stuff for Level 1-->2
 
@@ -1302,6 +1319,7 @@ def test_obsid_table(tmp_path):
     assert row["filename"] == "r0106202001001001001_0001_wfi05_f062_wcs.asdf"
 
 
+@pytest.mark.filterwarnings("ignore:.*meta.filename.*")
 def test_run_all(tmp_path):
     """Main workflow test."""
 
