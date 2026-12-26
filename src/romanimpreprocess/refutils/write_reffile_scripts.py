@@ -190,8 +190,8 @@ def make_linearity_json(cfg, nfiles, ndark):
     perlscript += '\n# we want SIGN=1 for an increasing ramp\nprint qq~"SIGN": 1,\\n~;\n'
     perlscript += 'print qq~"SLOPECUT": ' + str(cfg.get("SLOPECUT", 0.25)) + ",\\n~;\n"
 
-    # additional parameters for the weighting, if requested
-    for ap in ["WEIGHT_ALPHA", "WEIGHT_BETA", "WEIGHT_GAMMA"]:
+    # additional parameters for the linearity fitting, if requested
+    for ap in ["WEIGHT_ALPHA", "WEIGHT_BETA", "WEIGHT_GAMMA", "EDGECLIP"]:
         if ap in cfg:
             perlscript += 'print qq~"' + ap + '": ' + str(cfg[ap]) + ",\\n~;\n"
 
@@ -266,7 +266,8 @@ def writescripts(cfg, outdir=None):
     jobscript += f"#SBATCH --ntasks=1\n#SBATCH --cpus-per-task={ncpu}\n#SBATCH --time={timelimit}\n"
     jobscript += "#SBATCH --output=output_%A_%a.log\n#SBATCH --error=error_%A_%a.log\n"
     jobscript += "#SBATCH --array=1-18" + (f"%{cfg['N_PARALLEL']}" if "N_PARALLEL" in cfg else "") + "\n"
-    jobscript += f"#SBATCH --job-name=romanref{int(1000 * float(time.time()))}\n"
+    jobtag = int(1000 * float(time.time()))
+    jobscript += f"#SBATCH --job-name=romanref{jobtag}\n"
 
     jobscript += "\n# Set up environment\n"
     jobscript += f"export READPATTERNNAME=\"{cfg['READ_PATTERN']['NAME']}\"\n"
@@ -282,7 +283,7 @@ def writescripts(cfg, outdir=None):
     jobscript += "# trap 'exit 1' TERM INT\nmkdir indata\n"
 
     # download script
-    lf = cfg["DIRS"]["JOB"] + "/dl-$SLURM_JOB_ID.lock"
+    lf = cfg["DIRS"]["JOB"] + f"/dl-{jobtag}.lock"
     jobscript += '\nLOCKFILE="' + lf + '"\n'
     jobscript += "\n# download files from MAST\n"
     files_to_download = []
@@ -366,7 +367,6 @@ def writescripts(cfg, outdir=None):
             i += 1
     ndark = i
     jobscript += f"NDARK={i:d}\n"
-    jobscript += "ls -l $TMPDIR/indata/99999999_*\n"
 
     # run the noise script
     jobscript += "\n# run the noise script\n"
